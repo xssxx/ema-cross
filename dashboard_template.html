@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTC DCA vs War Chest</title>
+<script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.10);
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--pos:#257de0;--neg:#ec4647;--good:#006c10;--bad:#b3262a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--pos:#338ced;--neg:#eb6263;--good:#53c556;--bad:#eb6263}}
+*{box-sizing:border-box}
+[v-cloak]{display:none}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1100px;margin:auto;padding:24px 16px 60px}
+h1{margin:0 0 4px;font-size:26px}h2{font-size:18px;margin:0 0 2px}
+p{margin:6px 0}.sub{color:var(--ink2);font-size:13.5px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;margin-top:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:8px}
+.rule{border:1px solid var(--border);border-radius:8px;padding:12px;font-size:13.5px}
+.rule .name{display:flex;gap:8px;align-items:center;font-size:14.5px;font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-top:12px}
+.step{flex:1;min-width:180px;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:13.5px}
+.arrow{align-self:center;color:var(--ink2);font-size:20px}
+.settings{display:grid;gap:14px 22px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:10px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.row{display:flex;gap:8px;align-items:center}
+.row input[type=range]{flex:1;min-width:0;accent-color:var(--s1)}
+input[type=number],input[type=date],select{font:inherit;font-size:14px;padding:4px 8px;background:var(--surface);color:var(--ink);border:1px solid var(--axis);border-radius:6px}
+input[type=number]{width:86px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px;font-size:13.5px}
+.error{color:var(--bad);font-weight:600}
+.filters{position:sticky;top:0;z-index:5;background:var(--page);padding:10px 0;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px}
+button{font:inherit;font-size:13.5px;color:var(--ink);background:var(--surface);border:1px solid var(--border);padding:6px 12px;cursor:pointer;border-radius:7px}
+.seg{display:flex;flex-wrap:wrap}
+.seg button{border-radius:0}.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0}
+button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{border-radius:20px;display:flex;gap:7px;align-items:center}
+.chip.off{opacity:.4}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:4px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px}
+.tile span{display:block;color:var(--ink2);font-size:13px}.tile strong{font-size:27px;font-weight:600}
+.tile span.up{color:var(--good)}.tile span.down{color:var(--bad)}
+.takeaway{border-left:4px solid var(--s1)}
+.bar{display:grid;grid-template-columns:150px 1fr 175px;gap:10px;align-items:center;margin:7px 0;font-size:13.5px}
+.track{position:relative;height:20px}
+.fill{position:absolute;top:2px;height:16px;transition:left .25s,width .25s}
+.zero{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--axis)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;overflow:visible}
+svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+.tip{position:fixed;pointer-events:none;z-index:10;background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.tip div{display:flex;gap:7px;align-items:center}.tip em{margin-left:auto;padding-left:14px;font-style:normal;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--ink2);margin:8px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td.heat{border:2px solid var(--surface)}
+li{margin:5px 0}
+@media (max-width:620px){.bar{grid-template-columns:110px 1fr}.bar .num{grid-column:2}.arrow{display:none}}
+</style>
+</head>
+<body>
+<main id="app" v-cloak>
+<h1>Bitcoin: Monthly DCA vs "War Chest" strategies</h1>
+<p class="sub">Daily BTC data up to {{ lastDate }}. Change any setting and every result is recalculated.</p>
+
+<section class="card">
+  <h2>⚙️ Your settings</h2>
+  <div class="settings">
+    <label class="field">Fast MA (days)
+      <span class="row"><input type="range" min="2" max="100" v-model.number="form.fast"><input type="number" min="1" v-model.number="form.fast"></span>
+    </label>
+    <label class="field">Slow MA (days)
+      <span class="row"><input type="range" min="3" max="200" v-model.number="form.slow"><input type="number" min="2" v-model.number="form.slow"></span>
+    </label>
+    <label class="field">CDC signal average type
+      <select v-model="form.ma"><option value="ema">EMA</option><option value="sma">SMA</option></select>
+    </label>
+    <label class="field">Trend line
+      <span class="row"><select v-model="form.trendMa"><option value="sma">SMA</option><option value="ema">EMA</option></select><input type="number" min="1" v-model.number="form.trendLen"></span>
+    </label>
+    <label class="field">Money added per month ({{ currency }})
+      <input type="number" min="1" step="1000" v-model.number="form.monthly">
+    </label>
+    <label class="field">Fee per trade (%)
+      <input type="number" min="0" step="0.05" v-model.number="form.fee">
+    </label>
+    <label class="field">Bull months after halving
+      <input type="number" min="0" v-model.number="form.bullMonths">
+    </label>
+  </div>
+  <div class="presets">
+    Quick picks (fast / slow):
+    <button v-for="[f,s] in presets" :aria-pressed="form.fast===f && form.slow===s" @click="form.fast=f; form.slow=s">{{ f }} / {{ s }}</button>
+    <button @click="reset">↺ Reset all</button>
+  </div>
+  <p v-if="error" class="error">⚠ {{ error }} Showing the last valid result.</p>
+  <p v-else-if="changed" class="sub">⚠ Custom settings. Trying many values until one looks great usually fits the past, not the future. Check that it also works in each year (chart 5).</p>
+</section>
+
+<section class="card">
+  <h2>How the test works</h2>
+  <div class="flow">
+    <template v-for="([title,text],i) in steps">
+      <span v-if="i" class="arrow">→</span>
+      <div class="step"><b>{{ title }}</b><br>{{ text }}</div>
+    </template>
+  </div>
+  <p class="sub">A <b>war chest</b> is cash you keep waiting until a rule says buy. When it says buy, <b>all</b> the cash goes in. When it says sell, <b>all</b> the coins are sold.</p>
+  <h2 style="margin-top:16px">The 6 strategies</h2>
+  <div class="grid">
+    <div class="rule" v-for="n in names">
+      <div class="name"><i class="dot" :style="{background:color(n)}"></i>{{ n }}</div>
+      <p><b>Buy:</b> {{ ruleText[n][0] }}</p><p><b>Sell:</b> {{ ruleText[n][1] }}</p>
+    </div>
+  </div>
+</section>
+
+<div class="filters">
+  <div class="seg"><button v-for="c in currencies" :aria-pressed="currency===c" @click="currency=c">{{ c }}</button></div>
+  <div class="seg"><button v-for="l in labels" :aria-pressed="period===l" @click="period=l">{{ title(l) }}</button></div>
+  <span v-if="period==='Custom'" class="row">
+    <input type="date" v-model="custom.start" :max="lastDate" aria-label="Start date"> to
+    <input type="date" v-model="custom.end" :max="lastDate" aria-label="End date">
+  </span>
+  <b>CDC {{ applied.ma.toUpperCase() }} {{ applied.fast }} / {{ applied.slow }}</b>
+</div>
+
+<p v-if="!view" class="card error">No data for this date range. Pick other dates.</p>
+<template v-else>
+  <div class="tiles">
+    <div class="tile" v-for="t in tiles"><span>{{ t.title }}</span><strong>{{ t.value }}</strong><span :class="t.cls">{{ t.note }}</span></div>
+  </div>
+
+  <section class="card takeaway">
+    <h2>What this period says ({{ view.dates[0] }} to {{ view.dates.at(-1) }})</h2>
+    <ul><li v-for="line in takeaway">{{ line }}</li></ul>
+  </section>
+
+  <section class="card">
+    <h2>1. Who made or lost the most?</h2>
+    <p class="sub">Profit or loss at the end, compared with the money put in. Right of the line is profit, left is loss.</p>
+    <bar-chart :rows="profitBars"></bar-chart>
+  </section>
+
+  <section class="card">
+    <h2>2. How did the money grow over time?</h2>
+    <p class="sub">When a line is below the dashed "Money put in" line, you are losing money at that moment. Click a name to hide or show it. Hover to read values.</p>
+    <div class="chips">
+      <button class="chip" v-for="n in names" :class="{off:hidden[n]}" @click="hidden[n]=!hidden[n]"><i class="dot" :style="{background:color(n)}"></i>{{ n }}</button>
+      <button class="chip">┄ Money put in</button>
+    </div>
+    <line-chart :dates="view.dates" :series="valueSeries" :height="380"></line-chart>
+  </section>
+
+  <section class="card">
+    <h2>3. When did each strategy buy and sell?</h2>
+    <p class="sub">Strategy: <select v-model="pick"><option v-for="n in names" :value="n">{{ n }}</option></select></p>
+    <div class="key">
+      <span>▬ BTC price</span><span style="color:var(--s2)">▬ Fast {{ applied.fast }}</span><span style="color:var(--s1)">▬ Slow {{ applied.slow }}</span>
+      <span style="color:var(--s5)">▬ Trend {{ applied.trendMa.toUpperCase() }} {{ applied.trendLen }}</span>
+      <span>▒ Green background = CDC long signal</span><span style="color:var(--pos)">▲ Buy</span><span style="color:var(--neg)">▼ Sell</span>
+    </div>
+    <label class="sub"><input type="checkbox" v-model="showAverages"> Show fast and slow lines</label>
+    <line-chart :dates="view.dates" :series="priceSeries" :bands="view.long" :marks="marks" :height="380" log></line-chart>
+    <p class="sub" style="margin-top:14px">War chest: cash waiting on the side for this strategy.</p>
+    <line-chart :dates="view.dates" :series="cashSeries" :height="150"></line-chart>
+  </section>
+
+  <section class="card">
+    <h2>4. How painful was the ride? (Max drawdown)</h2>
+    <p class="sub">The biggest fall from a peak, with new deposits removed from the calculation. A shorter bar is easier to live with.</p>
+    <bar-chart :rows="drawdownBars"></bar-chart>
+  </section>
+
+  <section class="card">
+    <h2>5. Is any strategy always the winner?</h2>
+    <p class="sub">Profit % in every period. Blue = profit, red = loss, stronger colour = bigger. ★ = best in that period. Each period starts again from zero.</p>
+    <div class="scroll"><table>
+      <tr><th>Strategy</th><th v-for="l in heat.labels">{{ title(l) }}</th></tr>
+      <tr v-for="row in heat.rows"><td>{{ row.name }}</td><td class="heat" v-for="cell in row.cells" :style="{background:cell.background}">{{ cell.text }}</td></tr>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>All numbers (selected period)</h2>
+    <div class="scroll"><table>
+      <tr><th>Strategy</th><th v-for="c in columns">{{ c[1] }}</th></tr>
+      <tr v-for="n in names"><td>{{ n }}</td><td v-for="c in columns">{{ fmt(view.stats[n][c[0]], c[2]) }}</td></tr>
+    </table></div>
+    <p class="sub"><b>XIRR</b>: yearly return that accounts for when each deposit was made (not shown for periods under one year). <b>Worst vs invested</b>: the deepest point below the money you had put in.</p>
+  </section>
+</template>
+
+<section class="card">
+  <h2>Read before trusting the result</h2>
+  <ul>
+    <li><b>Short history.</b> One asset and a few years. A different start date can change the winner.</li>
+    <li><b>Many rules were compared.</b> The best one on past data is not guaranteed to be best next time.</li>
+    <li><b>Slightly optimistic fills.</b> A rule is decided at the daily close and traded at that same close.</li>
+    <li><b>Not included:</b> taxes, slippage, exchange spread, FX conversion fees, and interest earned on waiting cash.</li>
+    <li>The latest candle may still be forming. This is a backtest, not financial advice.</li>
+  </ul>
+</section>
+</main>
+<noscript>This dashboard needs JavaScript.</noscript>
+
+<script>
+const DATA = __DATA__;
+
+// engine:start  (port of cdc_dca.py)
+const NAMES = ['DCA','Chest hold','Chest hold >MA','Chest long only','LongOnly sell<MA','LongOnly cycle'];
+const DAY = 864e5;
+const days = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
+
+function movingAverage(close, length, ma){
+  if(ma === 'ema'){
+    const alpha = 2/(length+1);
+    let previous = close[0];
+    return close.map((price,i) => previous = i ? alpha*price + (1-alpha)*previous : price);
+  }
+  let sum = 0;
+  return close.map((price,i) => {
+    sum += price - (i >= length ? close[i-length] : 0);
+    return i >= length-1 ? sum/length : null;
+  });
+}
+
+function buildSignals({dates, close}, p, halvings){
+  const fast = movingAverage(close, p.fast, p.ma), slow = movingAverage(close, p.slow, p.ma);
+  const trend = movingAverage(close, p.trendLen, p.trendMa);
+  const long = close.map((_,i) => slow[i] !== null && fast[i] > slow[i]);
+  const above = close.map((price,i) => trend[i] !== null && price > trend[i]);
+  const bull = dates.map(date => days(halvings.filter(h => h <= date).at(-1) ?? halvings.at(-1), date)/30.44 < p.bullMonths);
+  return {dates, close, fast, slow, trend, long, above, bull};
+}
+
+const RULES = {
+  'DCA': [() => true, () => false],
+  'Chest hold': [(s,i) => s.long[i], () => false],
+  'Chest hold >MA': [(s,i) => s.long[i] && s.above[i], () => false],
+  'Chest long only': [(s,i) => s.long[i], (s,i) => !s.long[i]],
+  'LongOnly sell<MA': [(s,i) => s.long[i], (s,i) => !s.long[i] && !s.above[i]],
+  'LongOnly cycle': [(s,i) => s.long[i], (s,i) => !s.long[i] && !s.bull[i]]
+};
+
+function simulate(s, rows, [buy, sell], monthly, fee){
+  const run = {deposit:[], value:[], cash:[], units:[], trade:[], change:[]};
+  let cash = 0, units = 0, previous = 0, month = '';
+  for(const i of rows){
+    const price = s.close[i], thisMonth = s.dates[i].slice(0,7);
+    const deposit = thisMonth === month ? 0 : monthly;
+    month = thisMonth;
+    cash += deposit;
+    let trade = 0;
+    if(sell(s,i) && units){ cash += units*price*(1-fee/100); units = 0; trade = -1; }
+    else if(buy(s,i) && cash){ units += cash*(1-fee/100)/price; cash = 0; trade = 1; }
+    const value = cash + units*price;
+    run.change.push(previous ? (value-deposit)/previous - 1 : 0);
+    previous = value;
+    run.deposit.push(deposit); run.value.push(value); run.cash.push(cash); run.units.push(units); run.trade.push(trade);
+  }
+  return run;
+}
+
+function xirr(dates, deposits, finalValue){
+  const paid = dates.map((date,i) => [deposits[i], days(date, dates.at(-1))/365.25]).filter(([amount]) => amount > 0);
+  let low = -0.9999, high = 100, rate;
+  for(let k=0;k<100;k++){
+    rate = (low+high)/2;
+    const grown = paid.reduce((total,[amount,years]) => total + amount*(1+rate)**years, 0);
+    if(grown < finalValue) low = rate; else high = rate;
+  }
+  return rate*100;
+}
+
+function summarise(dates, run){
+  let invested = 0, growth = 1, peak = -Infinity, drawdown = 0, under = 0;
+  run.value.forEach((value,i) => {
+    invested += run.deposit[i];
+    growth *= 1 + run.change[i];
+    peak = Math.max(peak, growth);
+    drawdown = Math.min(drawdown, growth/peak - 1);
+    under = Math.min(under, value/invested - 1);
+  });
+  const final = run.value.at(-1);
+  return {'Invested':invested, 'Final':final, 'Profit':final-invested, 'Profit %':(final/invested-1)*100,
+    'XIRR %/yr': days(dates[0], dates.at(-1)) >= 360 ? xirr(dates, run.deposit, final) : null,
+    'MaxDD %':drawdown*100, 'vs Invested %':under*100, 'Cash left':run.cash.at(-1), 'Coins':run.units.at(-1),
+    'Buys':run.trade.filter(t => t === 1).length, 'Sells':run.trade.filter(t => t === -1).length};
+}
+
+function backtest(s, start, end, p){
+  const rows = [];
+  s.dates.forEach((date,i) => { if(i >= p.trendLen && date >= start && date <= end) rows.push(i); });
+  if(!rows.length) return null;
+  const pickRows = list => rows.map(i => list[i]);
+  const dates = pickRows(s.dates);
+  const runs = Object.fromEntries(NAMES.map(n => [n, simulate(s, rows, RULES[n], p.monthly, p.fee)]));
+  let total = 0;
+  return {dates, close:pickRows(s.close), fast:pickRows(s.fast), slow:pickRows(s.slow), trend:pickRows(s.trend),
+    long:pickRows(s.long), invested:runs.DCA.deposit.map(d => total += d), runs,
+    stats:Object.fromEntries(NAMES.map(n => [n, summarise(dates, runs[n])]))};
+}
+// engine:end
+
+const {createApp, ref, reactive, computed, watch, onMounted, onUnmounted} = Vue;
+
+const fmt = (v,d=0) => v==null ? '–' : v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const signed = (v,d=0) => (v>0?'+':'') + fmt(v,d);
+const compact = v => new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(v);
+const color = n => `var(--s${NAMES.indexOf(n)+1})`;
+
+const BarChart = {
+  props:['rows'],
+  setup(props){
+    const bars = computed(() => {
+      const values = props.rows.map(r => r.value);
+      const lo = Math.min(0,...values), span = (Math.max(0,...values)-lo) || 1, zero = -lo/span*100;
+      return [...props.rows].sort((a,b) => b.value-a.value).map(r => {
+        const width = Math.abs(r.value)/span*100, up = r.value >= 0;
+        return {...r, zero:zero+'%', style:{left:(up?zero:zero-width)+'%', width:width+'%',
+          background:`var(--${up?'pos':'neg'})`, borderRadius:up?'0 4px 4px 0':'4px 0 0 4px'}};
+      });
+    });
+    return {bars};
+  },
+  template:`<div class="bar" v-for="b in bars" :key="b.name" :title="b.name + ': ' + b.text">
+    <span>{{ b.name }}</span>
+    <div class="track"><i class="fill" :style="b.style"></i><i class="zero" :style="{left:b.zero}"></i></div>
+    <span class="num">{{ b.text }}</span></div>`
+};
+
+const LineChart = {
+  props:{dates:Array, series:Array, bands:Array, marks:{type:Array, default:()=>[]}, height:Number, log:Boolean},
+  setup(props){
+    const box = ref(null), width = ref(1000), hover = ref(null);
+    let observer;
+    onMounted(() => { observer = new ResizeObserver(([e]) => width.value = Math.max(e.contentRect.width,300)); observer.observe(box.value); });
+    onUnmounted(() => observer.disconnect());
+    const L = 54, R = 10, T = 8, B = 24;
+
+    const chart = computed(() => {
+      const n = props.dates.length, W = width.value, H = props.height;
+      const all = props.series.flatMap(s => s.data).filter(v => v!=null);
+      const lo = props.log ? Math.min(...all)*.95 : 0, hi = Math.max(...all,1)*1.05;
+      const f = props.log ? Math.log10 : v => v;
+      const x = i => L + i/Math.max(n-1,1)*(W-L-R);
+      const y = v => T + (1-(f(v)-f(lo))/(f(hi)-f(lo)))*(H-T-B);
+      const bands = [];
+      for(let i=0; props.bands && i<n; i++) if(props.bands[i]){
+        let j = i; while(j+1<n && props.bands[j+1]) j++;
+        bands.push({x:x(i), width:Math.max(x(Math.min(j+1,n-1))-x(i),1)});
+        i = j;
+      }
+      const yTicks = [0,1,2,3,4].map(k => { const v = props.log ? lo*(hi/lo)**(k/4) : lo+(hi-lo)*k/4; return {y:y(v), text:compact(v), base:!k}; });
+      const count = W<600 ? 3 : 6;
+      const xTicks = Array.from({length:count},(_,k) => { const i = Math.round(k*(n-1)/(count-1));
+        return {x:x(i), text:props.dates[i].slice(0,7), anchor:k===0?'start':k===count-1?'end':'middle'}; });
+      const paths = props.series.map(s => {
+        let d = '', pen = false;
+        s.data.forEach((v,i) => { if(v==null){pen=false;return;} d += `${pen?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`; pen = true; });
+        return {...s, d};
+      });
+      const triangles = props.marks.map(m => {
+        const px = x(m.i), py = y(m.v)+11*m.side, s = m.side;
+        return {side:s, d:`M${px} ${py-6*s}L${px+6} ${py+5*s}L${px-6} ${py+5*s}Z`};
+      });
+      return {W, H, n, x, bands, yTicks, xTicks, paths, triangles};
+    });
+
+    function move(e){
+      const {n, W} = chart.value, rect = e.currentTarget.ownerSVGElement.getBoundingClientRect();
+      const px = (e.clientX-rect.left)*W/rect.width;
+      hover.value = {i:Math.max(0,Math.min(n-1,Math.round((px-L)/(W-L-R)*(n-1)))),
+        style:{left:Math.min(e.clientX+14, innerWidth-250)+'px', top:Math.min(e.clientY+14, innerHeight-210)+'px'}};
+    }
+    // A shorter period can leave the hovered index out of range
+    watch(() => props.dates, () => hover.value = null);
+    const tip = computed(() => hover.value && {
+      date:props.dates[hover.value.i],
+      rows:props.series.map(s => ({...s, value:s.data[hover.value.i]})).sort((a,b) => b.value-a.value),
+      mark:props.marks.find(m => m.i === hover.value.i)
+    });
+    return {box, chart, hover, tip, move, fmt, L, R, T, B};
+  },
+  template:`<div ref="box">
+    <svg :viewBox="'0 0 '+chart.W+' '+chart.H" :height="chart.H">
+      <rect v-for="b in chart.bands" :x="b.x" :y="T" :width="b.width" :height="chart.H-T-B" style="fill:var(--s6);opacity:.13"/>
+      <g v-for="t in chart.yTicks"><line :x1="L" :x2="chart.W-R" :y1="t.y" :y2="t.y" :stroke="t.base?'var(--axis)':'var(--grid)'"/><text :x="L-6" :y="t.y+4" text-anchor="end">{{ t.text }}</text></g>
+      <text v-for="t in chart.xTicks" :x="t.x" :y="chart.H-6" :text-anchor="t.anchor">{{ t.text }}</text>
+      <path v-for="p in chart.paths" :d="p.d" fill="none" :stroke="p.color" :stroke-width="p.width||2" :stroke-dasharray="p.dash?'6 4':null" stroke-linejoin="round"/>
+      <path v-for="m in chart.triangles" :d="m.d" :fill="m.side>0?'var(--pos)':'var(--neg)'" stroke="var(--surface)"/>
+      <line v-if="hover" :x1="chart.x(hover.i)" :x2="chart.x(hover.i)" :y1="T" :y2="chart.H-B" stroke="var(--ink2)"/>
+      <rect :x="L" :y="T" :width="chart.W-L-R" :height="chart.H-T-B" fill="transparent" @pointermove="move" @pointerleave="hover=null"/>
+    </svg>
+    <div class="tip" v-if="tip" :style="hover.style"><b>{{ tip.date }}</b>
+      <div v-for="r in tip.rows"><i class="dot" :style="{background:r.color}"></i>{{ r.name }}<em>{{ fmt(r.value) }}</em></div>
+      <div v-if="tip.mark"><b>{{ tip.mark.side>0?'▲ Buy':'▼ Sell' }}</b></div>
+    </div></div>`
+};
+
+createApp({
+  components:{BarChart, LineChart},
+  setup(){
+    const currencies = Object.keys(DATA.currencies);
+    const lastDate = DATA.currencies.USD.dates.at(-1);
+    const thisYear = Number(lastDate.slice(0,4));
+    const years = [thisYear-2, thisYear-1, thisYear].map(String);
+    const ranges = Object.fromEntries(years.map(y => [y, [`${y}-01-01`, `${y}-12-31`]]));
+    ranges.ALL = [ranges[years[0]][0], ranges[years[2]][1]];
+    const labels = [...years, 'ALL', 'Custom'];
+
+    const currency = ref('USD'), period = ref('ALL'), pick = ref('Chest long only'), showAverages = ref(false);
+    const hidden = reactive({});
+    const custom = reactive({start:ranges.ALL[0], end:lastDate});
+    const form = reactive({...DATA.defaults}), applied = ref({...DATA.defaults});
+
+    const error = computed(() => {
+      const whole = v => Number.isInteger(v) && v > 0;
+      if(!whole(form.fast) || !whole(form.slow) || form.fast >= form.slow) return 'Fast and slow must be whole numbers, and fast must be smaller than slow.';
+      if(!whole(form.trendLen)) return 'Trend length must be a whole number above zero.';
+      if(!(form.monthly > 0)) return 'Monthly money must be above zero.';
+      if(typeof form.fee !== 'number' || form.fee < 0 || form.fee >= 100) return 'Fee must be from 0 to below 100.';
+      if(typeof form.bullMonths !== 'number') return 'Bull months must be a number.';
+      return '';
+    });
+    watch(form, () => { if(!error.value) applied.value = {...form}; });
+    const changed = computed(() => Object.keys(DATA.defaults).some(k => k !== 'monthly' && form[k] !== DATA.defaults[k]));
+    const reset = () => Object.assign(form, DATA.defaults);
+
+    const signals = computed(() => buildSignals(DATA.currencies[currency.value], applied.value, DATA.halvings));
+    const results = computed(() => Object.fromEntries(Object.entries(ranges)
+      .map(([label,[start,end]]) => [label, backtest(signals.value, start, end, applied.value)]).filter(([,r]) => r)));
+    const view = computed(() => period.value === 'Custom'
+      ? backtest(signals.value, custom.start, custom.end, applied.value) : results.value[period.value]);
+
+    // Same period and money with the default signal settings
+    const baseline = computed(() => {
+      if(!changed.value || !view.value) return null;
+      const p = {...DATA.defaults, monthly:applied.value.monthly};
+      return backtest(buildSignals(DATA.currencies[currency.value], p, DATA.halvings), view.value.dates[0], view.value.dates.at(-1), p);
+    });
+
+    const best = stats => NAMES.reduce((a,b) => stats[b].Final > stats[a].Final ? b : a);
+    const title = l => l === 'ALL' ? 'All years' : l === String(thisYear) ? `${l} (to date)` : l;
+
+    const tiles = computed(() => {
+      const s = view.value.stats, top = best(s);
+      const result = n => ({value:fmt(s[n].Final), note:`${s[n].Profit>=0?'▲ profit':'▼ loss'} ${signed(s[n].Profit)} (${signed(s[n]['Profit %'],1)}%)`, cls:s[n].Profit>=0?'up':'down'});
+      return [
+        {title:'Money put in', value:fmt(s.DCA.Invested), note:currency.value},
+        {title:`Best: ${top}`, ...result(top)},
+        {title:'Plain DCA', ...result('DCA')},
+        {title:'Best minus DCA', value:signed(s[top].Final-s.DCA.Final), note:currency.value}
+      ];
+    });
+
+    const takeaway = computed(() => {
+      const s = view.value.stats, top = best(s);
+      const safest = NAMES.reduce((a,b) => s[b]['MaxDD %'] > s[a]['MaxDD %'] ? b : a);
+      const winners = NAMES.filter(n => s[n].Profit > 0), cashOut = NAMES.filter(n => s[n].Coins === 0);
+      const lines = [
+        top === 'DCA' ? 'Plain DCA ended with the most money.' : `${top} ended with the most: ${fmt(s[top].Final-s.DCA.Final)} ${currency.value} more than plain DCA.`,
+        winners.length ? `${winners.length} of ${NAMES.length} strategies made a profit: ${winners.join(', ')}.` : 'Every strategy lost money. The best one only lost the least.',
+        `Smoothest ride: ${safest}, worst fall ${fmt(s[safest]['MaxDD %'],1)}% (DCA: ${fmt(s.DCA['MaxDD %'],1)}%).`
+      ];
+      if(cashOut.length) lines.push(`Ending fully in cash (no coins on the last day): ${cashOut.join(', ')}.`);
+      if(baseline.value){
+        const n = pick.value, gap = s[n].Final - baseline.value.stats[n].Final;
+        lines.push(`Your settings vs default for ${n}: ${signed(gap)} ${currency.value} (default ends at ${fmt(baseline.value.stats[n].Final)}). Change the strategy in chart 3.`);
+      }
+      return lines;
+    });
+
+    const profitBars = computed(() => NAMES.map(n => { const s = view.value.stats[n];
+      return {name:n, value:s['Profit %'], text:`${signed(s['Profit %'],1)}% (${signed(s.Profit)})`}; }));
+    const drawdownBars = computed(() => NAMES.map(n => { const v = view.value.stats[n]['MaxDD %'];
+      return {name:n, value:v, text:`${fmt(v,1)}%`}; }));
+
+    const valueSeries = computed(() => [
+      ...NAMES.filter(n => !hidden[n]).map(n => ({name:n, color:color(n), data:view.value.runs[n].value})),
+      {name:'Money put in', color:'var(--ink)', data:view.value.invested, dash:true}]);
+    const priceSeries = computed(() => [
+      {name:'BTC price', color:'var(--ink)', data:view.value.close, width:1.5},
+      ...(showAverages.value ? [
+        {name:`Fast ${applied.value.fast}`, color:'var(--s2)', data:view.value.fast, width:1.2},
+        {name:`Slow ${applied.value.slow}`, color:'var(--s1)', data:view.value.slow, width:1.2}] : []),
+      {name:`Trend ${applied.value.trendLen}`, color:'var(--s5)', data:view.value.trend}]);
+    const cashSeries = computed(() => [{name:'Waiting cash', color:color(pick.value), data:view.value.runs[pick.value].cash}]);
+    const marks = computed(() => view.value.runs[pick.value].trade.flatMap((side,i) => side ? [{i, side, v:view.value.close[i]}] : []));
+
+    const heat = computed(() => {
+      const columns = Object.keys(results.value);
+      if(period.value === 'Custom' && view.value) columns.push('Custom');
+      const statsOf = l => l === 'Custom' ? view.value.stats : results.value[l].stats;
+      const max = Math.max(...columns.flatMap(l => NAMES.map(n => Math.abs(statsOf(l)[n]['Profit %'])))) || 1;
+      return {labels:columns, rows:NAMES.map(name => ({name, cells:columns.map(l => {
+        const s = statsOf(l), v = s[name]['Profit %'];
+        return {text:`${s[best(s)].Final === s[name].Final ? '★ ' : ''}${signed(v,1)}%`,
+          background:`color-mix(in srgb,var(--${v>=0?'pos':'neg'}) ${Math.round(8+Math.abs(v)/max*37)}%,var(--surface))`};
+      })}))};
+    });
+
+    const steps = computed(() => { const p = applied.value; return [
+      ['💵 Step 1', `Add ${fmt(p.monthly)} on the first day of data in each month.`],
+      ['📈 Step 2', `Check the CDC signal at the daily close. Long = ${p.ma.toUpperCase()} ${p.fast} is above ${p.ma.toUpperCase()} ${p.slow}.`],
+      ['🤔 Step 3', 'Each strategy decides: buy with all cash, sell all coins, or wait.'],
+      ['🏁 Step 4', 'At the end: value = cash + coins × price. Compare with money put in.']]; });
+    const ruleText = computed(() => { const p = applied.value, line = `${p.trendMa.toUpperCase()} ${p.trendLen}`; return {
+      'DCA':['Every month, immediately','Never'],
+      'Chest hold':['When CDC says long','Never'],
+      'Chest hold >MA':[`When CDC says long AND price is above ${line}`,'Never'],
+      'Chest long only':['When CDC says long','As soon as CDC long ends'],
+      'LongOnly sell<MA':['When CDC says long',`When CDC long ends AND price is not above ${line}`],
+      'LongOnly cycle':['When CDC says long',`When CDC long ends AND it is ${p.bullMonths}+ months after a Bitcoin halving`]}; });
+
+    const columns = [['Invested','Invested',0],['Final','Final',0],['Profit','Profit',0],['Profit %','Profit %',1],['XIRR %/yr','XIRR %/yr',1],['MaxDD %','Max drawdown %',1],['vs Invested %','Worst vs invested %',1],['Cash left','Cash left',0],['Coins','Coins',4],['Buys','Buys',0],['Sells','Sells',0]];
+    const presets = [[5,20],[9,21],[12,26],[20,50],[50,200]];
+
+    return {names:NAMES, color, fmt, title, currencies, lastDate, labels, currency, period, custom, pick, hidden, showAverages,
+      form, applied, error, changed, reset, presets, view, tiles, takeaway, profitBars, drawdownBars, valueSeries,
+      priceSeries, cashSeries, marks, heat, steps, ruleText, columns};
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
